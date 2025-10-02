@@ -1,13 +1,15 @@
 customers = ["Han Solo", "Chewbacca", "Leia Organa", "Luke Skywalker", "Obi-Wan Kenobi"]
 orders = [
+    ("Obi-Wan Kenobi", "Delta-7", 3000, "Ship"),
+    ("Obi-Wan Kenobi", "Lightsaber", 950, "Weapon"),
     ("Han Solo", "Blaster", 200, "Weapon"),
     ("Han Solo", "Falcon", 10000, "Ship"),
-    ("Chewbacca", "Crossbow Blaster, 300, "Weapon"),
+    ("Chewbacca", "Crossbow Blaster", 300, "Weapon"),
     ("Luke Skywalker", "Power Converter", 20, "Parts"),
     ("Luke Skywalker", "X-Wing", 4000, "Ship"),
     ("Han Solo", "Accelerateration Couch", 400, "Parts"),
     ("Leia Organa", "Y-Wing", 5000, "Ship"),
-    ("Han Solo", "Hyperdrive", 1000, "Parts"),
+    ("Chewbacca", "Hyperdrive", 1000, "Parts"),
     ("Luke Skywalker", "Snowspeeder", 3000, "Ship"),
     ("Luke Skywalker", "Lightsaber", 1000, "Weapon")
 ]
@@ -33,73 +35,63 @@ product_categories = {
     "Power Converter" : "Part"
 }
 
+product_categories_generated = {}
+
 all_products = {order[PRODUCT_ORDER_POSITION] for order in orders}
 all_categories = set(product_categories.values())
 
 customer_products_ordered = {}
-customer_summaries_tuple = {}
-SUMMARY_NAME_POSITION = 0
-SUMMARY_TOTAL_SPENT_POSITION = 1
-SUMMARY_CLASSIFICATION_POSITION = 2
 
 customer_summaries = {}
 SUMMARY_CUSTOMER_NAME = "customerName"
 SUMMARY_TOTAL_SPENT = "totalSpent"
 SUMMARY_CLASSIFICATION = "classification"
 
-high_value_customers = set()
-moderate_value_customers = set()
-low_value_customers = set()
+customers_by_category = {}
 revenue_by_category = {}
 
 def process_orders():
     for order in orders:
         customer = order[CUSTOMER_ORDER_POSITION]
+        product = order[PRODUCT_ORDER_POSITION]
+        price = order[PRICE_ORDER_POSITION]
+        category = order[CATEGORY_ORDER_POSITION]
+
         # Update customer purchases.
         purchase_list = customer_products_ordered.get(customer, list())
-        purchase_list.append(order[PRODUCT_ORDER_POSITION])
+        purchase_list.append(product)
         customer_products_ordered[customer] = purchase_list
 
-        # Update customer summary - tuple
-        summary = customer_summaries_tuple.get(customer, (customer, 0, ""))
-        currentTotal = summary[SUMMARY_TOTAL_SPENT_POSITION]
-        currentTotal += order[PRICE_ORDER_POSITION]
-        new_summary = (customer, currentTotal, "")
-        customer_summaries_tuple[customer] = new_summary
-
-        # Update customer summary - dict
+        # Update customer summary
         summary = customer_summaries.get(customer, {SUMMARY_CUSTOMER_NAME: customer,
                                                           SUMMARY_TOTAL_SPENT: 0,
                                                           SUMMARY_CLASSIFICATION: "Unclassified"})
-        summary[SUMMARY_TOTAL_SPENT] = summary[SUMMARY_TOTAL_SPENT] + order[PRICE_ORDER_POSITION]
+        summary[SUMMARY_TOTAL_SPENT] = summary[SUMMARY_TOTAL_SPENT] + price
         customer_summaries[customer] = summary
 
-def summarize_customers_tuple():
-    for customer, summary in customer_summaries_tuple.items():
-        if summary[SUMMARY_TOTAL_SPENT_POSITION] > 10000:
-            high_value_customers.add(customer)
-            new_summary = (summary[SUMMARY_NAME_POSITION], summary[SUMMARY_TOTAL_SPENT_POSITION], "High")
-            customer_summaries_tuple[customer] = new_summary
-        elif summary[SUMMARY_TOTAL_SPENT_POSITION] > 5000:
-            moderate_value_customers.add(customer)
-            new_summary = (summary[SUMMARY_NAME_POSITION], summary[SUMMARY_TOTAL_SPENT_POSITION], "Moderate")
-            customer_summaries_tuple[customer] = new_summary
-        else:
-            low_value_customers.add(customer)            
-            new_summary = (summary[SUMMARY_NAME_POSITION], summary[SUMMARY_TOTAL_SPENT_POSITION], "Low")
-            customer_summaries_tuple[customer] = new_summary
+        # Populate category set
+        category_set = customers_by_category.get(category, set())
+        category_set.add(customer)
+        customers_by_category[category] = category_set
+        product_categories_generated[product] = category
 
 def summarize_customers():
     for customer, summary in customer_summaries.items():
         if summary[SUMMARY_TOTAL_SPENT] > 10000:
-            high_value_customers.add(customer)
             summary[SUMMARY_CLASSIFICATION] = "High"
         elif summary[SUMMARY_TOTAL_SPENT] > 5000:
-            moderate_value_customers.add(customer)
             summary[SUMMARY_CLASSIFICATION] = "Medium"
         else:
-            low_value_customers.add(customer)            
             summary[SUMMARY_CLASSIFICATION] = "Low"
+
+def sort_spenders():
+    summaries = customer_summaries.items()
+    sorted_summaries = sorted(summaries, key=lambda item: item[1][SUMMARY_TOTAL_SPENT], reverse = True)
+    top_3_customers = []
+    for summary in sorted_summaries:
+        top_3_customers.append(summary[1][SUMMARY_CUSTOMER_NAME])
+        if len(top_3_customers) == 3:
+            return top_3_customers
 
 def calculate_revenue_by_product():
     for order in orders:
@@ -108,22 +100,44 @@ def calculate_revenue_by_product():
         currentTotal += order[PRICE_ORDER_POSITION]
         revenue_by_category[category] = currentTotal
 
-print("All categories: ", all_categories)
+print("All categories: ", all_categories, "\n")
 
 process_orders()
-print("Products ordered by customer:\n", customer_products_ordered)
-print("Product / category mapping:", product_categories)
+print("Products ordered by customer:")
+for key, value in customer_products_ordered.items():
+    print(f"{key}: {value}")
+print("")
+
+print("Product / category mapping:")
+for key, value in product_categories_generated.items():
+    print(f"{key}: {value}")
+print("")
+
+print("Unique products: ", all_products, "\n")
+print("Customers by category:")
+for key, value in customers_by_category.items():
+    print(f"{key}: {value}")
+print("")
 
 summarize_customers()
-print("Unique customers", all_products)
-print("High value: ", high_value_customers)
-print("Moderate value: ", moderate_value_customers)
-print("Low value: ", low_value_customers)
-print("Customer summaries: ", customer_summaries)
+print("Customer summaries: ")
+for key, value in customer_summaries.items():
+    print(f"{key}: {value}")
+print("")
+
+top_spenders = sort_spenders()
+print ("Top 3 Spenders are: ", top_spenders, "\n")
 
 calculate_revenue_by_product()
-print("Revenue by category:", revenue_by_category)
-print("Full product set: ", all_products)
+print("Revenue by category:", revenue_by_category, "\n")
+print("Full product set: ", all_products, "\n")
 
 weapon_buyers = {order[CUSTOMER_ORDER_POSITION] for order in orders if order[CATEGORY_ORDER_POSITION] == "Weapon"}
-print("Weapon buyers:", weapon_buyers)
+print("Weapon buyers:", weapon_buyers, "\n")
+
+multiple_category_buyers = customers_by_category["Weapon"].intersection(customers_by_category["Ship"])
+print("Buyers of both weapons and ships:", multiple_category_buyers, "\n")
+
+multiple_category_buyers.update(customers_by_category["Weapon"].intersection(customers_by_category["Parts"]))
+multiple_category_buyers.update(customers_by_category["Ship"].intersection(customers_by_category["Parts"]))
+print ("Buyers from multiple categories:", multiple_category_buyers, "\n")
